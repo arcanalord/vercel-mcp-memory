@@ -73,3 +73,12 @@
 - Git integration created protected Preview deployment dpl_5SizvhWpkhPVujfRBTpLKLG26pmo for commit b1b5c5dea92e04b012c358f4f94b072cc5f87d2a. Vercel readback state BUILDING, target=null. No bypass or env values inspected; no Vercel environment/Production changes; no real MCP smoke.
 - Plan revision 7 saved/read back from Drive and Library v7.
 - NEXT: check this exact Preview's build result. If READY, test only unauthenticated denial/health without bypass first, then continue P0.3; do not set secrets until security, cost and client requirements are ready. Remote pgTAP still requires a supported runner; 19 existing Payload tables remain untouched pending website policies.
+
+
+## 2026-12-26 UTC+4 | VMM-SUPA-20261226 | E09 | CHECKPOINT / P0.4
+
+- Vercel Git Preview for source SHA b1b5c5dea92e04b012c358f4f94b072cc5f87d2a reached READY: deployment dpl_5SizvhWpkhPVujfRBTpLKLG26pmo, target=null, URL https://vercel-mcp-memory-2oz1y5gjj-fpv-club.vercel.app .
+- Safe no-token checks: GET /api/health returned 200 with only {"status":"ok"}; GET /api/mcp returned 401 invalid_token / No authorization provided. No bearer, POST tool call, database query, bypass secret, or Vercel env value was used.
+- This confirms the deployed route fails closed without bearer and exposes generic liveness. It does not confirm DB connectivity, embedding operation, or OpenCode/Codex acceptance.
+- Plan revision 8 saved and verified in Google Drive; Library file version 8.
+- NEXT: P0.1 pgTAP still needs a supported test runner; P0.3 security/cost controls remain before any env setup; P0.5 real client tests follow. Existing public Payload tables remain unchanged pending a website policy review.
