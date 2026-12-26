@@ -34,3 +34,10 @@
 - Начат P0.1: read-only preflight. Доступная среда: Node 24.24.0; Docker CLI, Supabase CLI и psql отсутствуют; в среде нет имён переменных SUPABASE/POSTGRES/DATABASE_URL. Точный disposable Supabase target не выбран. Значения Vercel/Supabase секретов не читались и не менялись.
 - Переход к миграции/pgTAP остановлен до появления target и пригодного DB runtime. Никаких SQL-тестов в этом событии не запускал; прежние 10/10 — только локальные unit tests из E03.
 - NEXT: проверить наличие авторизованного Chatreey как разрешённого пути для локального Supabase runtime; если он недоступен, запросить точный disposable project и безопасный путь доступа. Не создавать новый cloud project и не менять Vercel env автоматически.
+
+## 2026-12-26 UTC+4 | VMM-SUPA-20261226 | E05 | PAUSE / P0.1
+
+- Preflight завершён без изменения базы: в этой сессии нет доступных Supabase tools (Supabase plugin найден, но installed=false), в локальной среде нет Docker/Supabase CLI/psql, Remote Desktop Commander сообщает, что устройства не подключены. Ни один тестовый или production Supabase project не определён.
+- Не создавал Supabase project, не устанавливал CLI, не открывал значения env/секретов и не менял Vercel deployments/config. Миграция и pgTAP в данном событии NOT_RUN.
+- План на Google Drive подтверждён readback; единственный WORKLOG в source-owner GitHub получил E04 START и E05 PAUSE.
+- NEXT: владелец подключает штатный Supabase plugin через предложенную кнопку; затем только read-only list projects/region/tier для выбора disposable target. Если коннектор не подходит, требуется доступный Supabase CLI/runtime или подключённый Chatreey. Миграция — после подтверждения target ID и наличия backup.
