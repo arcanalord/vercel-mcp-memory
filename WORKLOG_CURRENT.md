@@ -50,3 +50,15 @@
 - План v4 сохранён и прочитан обратно из Google Drive. В него добавлены фактический статус проекта, блокировка миграции до выбора изолированной цели и перенос vector-search `SECURITY DEFINER` из exposed `public` в закрытую схему. В текущей миграции уже есть явные REVOKE для API-ролей и GRANT для `mcp_runtime`; подтверждённой эксплуатации нет.
 - В этом checkpoint базу, настройки проекта, Vercel env и секреты не менял. Миграцию, pgTAP и новые тесты не запускал.
 - NEXT: владелец выбирает одно: явно разрешить проверить/восстановить `fpv-club-staging` как disposable target или создать отдельный Free test project в доступной организации (перед созданием проверить, что расчёт стоимости равен $0). После выбора — снова read-only проверка схемы и миграций; до этого SQL не применять.
+
+
+## 2026-12-26 UTC+4 | VMM-SUPA-20261226 | E07 | CHECKPOINT / P0.1
+
+- Владелец разрешил использовать существующий fpv-club-staging. Проект восстановлен и переименован в vercel-mcp-memory-staging (ref fxraktuwzdihdxavkbpu, eu-central-1, Free, ACTIVE_HEALTHY). Dashboard показывает branch main / PRODUCTION; проект не считать отдельной disposable database.
+- Применена только additive migration secure_memory_private_schema, version 20261226183244. Старые 19 public Payload tables и их четыре migration records не изменялись.
+- Supabase catalog readback PASS: роль mcp_runtime login=true, superuser/createdb/createrole/replication/bypassrls=false; mcp_private.memories имеет RLS и FORCE RLS; schema USAGE и search_memories EXECUTE выданы runtime, но не anon/authenticated/service_role; runtime не может читать embedding; у SECURITY DEFINER задан search_path=pg_catalog, mcp_private, extensions; scope policy назначена только mcp_runtime; extensions.vector 0.8.2. Memory rows=0.
+- Supabase advisor продолжает помечать CRITICAL отключённый RLS на 19 существующих public Payload tables (0 rows при инвентаризации). Не включал RLS и не создавал policies: самостоятельный ALTER TABLE без website policies может изменить доступ сайта. Полный точный SQL приведён в плане v6 и требует отдельного policy review.
+- Local npm test: 10/10 PASS на Node 24.24.0 (по существующему тестовому прогону текущей редакции). Remote pgTAP NOT_RUN: Supabase SQL connector вернул INVALID_ARGUMENT при передаче тестового файла; последующий readback подтвердил pgtap не установлен и память остаётся пустой. Идентичный вызов не повторял; нужен поддерживаемый runner на изолированной Supabase branch.
+- План редакции 6 обновлён в Google Drive: https://drive.google.com/file/d/1BWiq77sAPnFEBPGmAGu-X5V5KkR7tdRX/view и сохранён в Library (тот же Library ID, version 6).
+- Vercel env/секреты не читались и не менялись; production/preview deployments не менялись; реальный MCP client/embedding smoke не запускался.
+- NEXT: завершить P0.1 через поддерживаемый pgTAP runner, затем выполнить P0.2 response contract и P0.3 security/cost checks; только после них настраивать protected Preview. Публичные Payload таблицы оставить до отдельного решения владельца и policy review.
