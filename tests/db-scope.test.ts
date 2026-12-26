@@ -15,16 +15,16 @@ function makeDatabase() {
       const tx = (async (strings: TemplateStringsArray, ...values: unknown[]) => {
         const text = strings.join(' ? ');
         calls.push({ text, values });
-        if (text.includes('INSERT INTO public.memories')) {
+        if (text.includes('INSERT INTO mcp_private.memories')) {
           return [{
             id: '00000000-0000-4000-8000-000000000001', scope_id: access.scopeId,
             content: 'fixture', category: null, metadata: {}, source_ref: null,
             created_at: '2026-01-01T00:00:00.000Z', updated_at: '2026-01-01T00:00:00.000Z',
           }];
         }
-        if (text.includes('DELETE FROM public.memories')) return [{ id: 'deleted' }];
+        if (text.includes('DELETE FROM mcp_private.memories')) return [{ id: 'deleted' }];
         if (text.includes('count(*)')) return [{ total_memories: 1, total_categories: 1, oldest_memory: null, newest_memory: null }];
-        if (text.includes('public.search_memories')) return [{
+        if (text.includes('mcp_private.search_memories')) return [{
           id: '00000000-0000-4000-8000-000000000001', scope_id: access.scopeId,
           content: 'fixture', category: null, metadata: {}, source_ref: null,
           created_at: '2026-01-01T00:00:00.000Z', updated_at: '2026-01-01T00:00:00.000Z', similarity: 0.9,
@@ -70,7 +70,7 @@ test('queries carry both owner and scope, and do not return embedding vectors', 
     assert.ok(query.values.includes(access.scopeId));
     assert.doesNotMatch(query.text, /embedding::text|SELECT\s+embedding\b/i);
   }
-  assert.match(operationQueries[1].text, /public\.search_memories/);
+  assert.match(operationQueries[1].text, /mcp_private\.search_memories/);
   assert.match(operationQueries[2].text, /owner_id =\s+\?/);
   assert.match(operationQueries[2].text, /scope_id =\s+\?/);
   assert.match(operationQueries[3].text, /owner_id =\s+\?/);

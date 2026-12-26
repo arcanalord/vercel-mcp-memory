@@ -69,11 +69,11 @@ export function createMemoryRepository(
         return await database.begin(async (tx) => {
           await setTransactionAccess(tx, access);
           const rows = await tx<MemoryRow[]>`
-            INSERT INTO public.memories (
+            INSERT INTO mcp_private.memories (
               owner_id, scope_id, content, embedding, category, metadata, source_ref, status
             )
             VALUES (
-              ${access.ownerId}, ${access.scopeId}, ${content}, ${vectorLiteral(embedding)}::vector,
+              ${access.ownerId}, ${access.scopeId}, ${content}, ${vectorLiteral(embedding)}::extensions.vector,
               ${input.category ?? null}, ${JSON.stringify(input.metadata ?? {})}::jsonb,
               ${input.sourceRef ?? null}, 'active'
             )
@@ -96,8 +96,8 @@ export function createMemoryRepository(
           const rows = await tx<SearchRow[]>`
             SELECT id, scope_id, content, category, metadata, source_ref,
                    created_at, updated_at, similarity
-            FROM public.search_memories(
-              ${access.ownerId}, ${access.scopeId}, ${vectorLiteral(embedding)}::vector,
+            FROM mcp_private.search_memories(
+              ${access.ownerId}, ${access.scopeId}, ${vectorLiteral(embedding)}::extensions.vector,
               ${options.category ?? null}, ${options.threshold ?? 0.5}, ${options.limit ?? 10}
             )
           `;
@@ -115,7 +115,7 @@ export function createMemoryRepository(
           await setTransactionAccess(tx, access);
           const rows = await tx<MemoryRow[]>`
             SELECT id, scope_id, content, category, metadata, source_ref, created_at, updated_at
-            FROM public.memories
+            FROM mcp_private.memories
             WHERE owner_id = ${access.ownerId}
               AND scope_id = ${access.scopeId}
               AND status = 'active'
@@ -136,7 +136,7 @@ export function createMemoryRepository(
         return await database.begin(async (tx) => {
           await setTransactionAccess(tx, access);
           const rows = await tx<{ id: string }[]>`
-            DELETE FROM public.memories
+            DELETE FROM mcp_private.memories
             WHERE id = ${id}::uuid
               AND owner_id = ${access.ownerId}
               AND scope_id = ${access.scopeId}
@@ -160,7 +160,7 @@ export function createMemoryRepository(
                    count(DISTINCT category)::int AS total_categories,
                    min(created_at) AS oldest_memory,
                    max(created_at) AS newest_memory
-            FROM public.memories
+            FROM mcp_private.memories
             WHERE owner_id = ${access.ownerId}
               AND scope_id = ${access.scopeId}
               AND status = 'active'

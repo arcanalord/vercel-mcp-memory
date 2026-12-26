@@ -2,7 +2,9 @@
 -- administrator. Existing rows without verified ownership stay quarantined.
 CREATE SCHEMA IF NOT EXISTS extensions;
 CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA extensions;
-SET search_path = public, extensions;
+CREATE SCHEMA IF NOT EXISTS mcp_private;
+REVOKE ALL ON SCHEMA mcp_private FROM PUBLIC, anon, authenticated, service_role;
+SET search_path = pg_catalog, mcp_private, extensions;
 
 DO $role$
 BEGIN
@@ -12,12 +14,11 @@ BEGIN
 END
 $role$;
 
-ALTER ROLE mcp_runtime WITH LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 
-CREATE TABLE IF NOT EXISTS public.memories (
+CREATE TABLE IF NOT EXISTS mcp_private.memories (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   content text NOT NULL,
-  embedding vector(1536),
+  embedding extensions.vector(1536),
   metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
   user_id text,
   owner_id text,
@@ -30,26 +31,26 @@ CREATE TABLE IF NOT EXISTS public.memories (
 );
 
 -- Upgrade the old single-user table without assigning legacy records to anyone.
-ALTER TABLE public.memories ADD COLUMN IF NOT EXISTS owner_id text;
-ALTER TABLE public.memories ADD COLUMN IF NOT EXISTS scope_id text;
-ALTER TABLE public.memories ADD COLUMN IF NOT EXISTS source_ref text;
-ALTER TABLE public.memories ADD COLUMN IF NOT EXISTS status text;
-UPDATE public.memories
+ALTER TABLE mcp_private.memories ADD COLUMN IF NOT EXISTS owner_id text;
+ALTER TABLE mcp_private.memories ADD COLUMN IF NOT EXISTS scope_id text;
+ALTER TABLE mcp_private.memories ADD COLUMN IF NOT EXISTS source_ref text;
+ALTER TABLE mcp_private.memories ADD COLUMN IF NOT EXISTS status text;
+UPDATE mcp_private.memories
 SET status = 'quarantined'
 WHERE status IS NULL OR owner_id IS NULL OR scope_id IS NULL;
-ALTER TABLE public.memories ALTER COLUMN status SET DEFAULT 'active';
-ALTER TABLE public.memories ALTER COLUMN status SET NOT NULL;
-ALTER TABLE public.memories ALTER COLUMN metadata SET DEFAULT '{}'::jsonb;
-UPDATE public.memories SET metadata = '{}'::jsonb WHERE metadata IS NULL;
-ALTER TABLE public.memories ALTER COLUMN metadata SET NOT NULL;
+ALTER TABLE mcp_private.memories ALTER COLUMN status SET DEFAULT 'active';
+ALTER TABLE mcp_private.memories ALTER COLUMN status SET NOT NULL;
+ALTER TABLE mcp_private.memories ALTER COLUMN metadata SET DEFAULT '{}'::jsonb;
+UPDATE mcp_private.memories SET metadata = '{}'::jsonb WHERE metadata IS NULL;
+ALTER TABLE mcp_private.memories ALTER COLUMN metadata SET NOT NULL;
 
 DO $constraint$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
-    WHERE conrelid = 'public.memories'::regclass AND conname = 'memories_status_owner_scope_check'
+    WHERE conrelid = 'mcp_private.memories'::regclass AND conname = 'memories_status_owner_scope_check'
   ) THEN
-    ALTER TABLE public.memories
+    ALTER TABLE mcp_private.memories
       ADD CONSTRAINT memories_status_owner_scope_check
       CHECK (
         status IN ('active', 'quarantined')
@@ -69,12 +70,11 @@ BEGIN
 END
 $constraint$;
 
-DROP VIEW IF EXISTS public.memory_stats;
-DROP POLICY IF EXISTS mcp_runtime_scope_access ON public.memories;
-ALTER TABLE public.memories ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.memories FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS mcp_runtime_scope_access ON mcp_private.memories;
+ALTER TABLE mcp_private.memories ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mcp_private.memories FORCE ROW LEVEL SECURITY;
 
-CREATE POLICY mcp_runtime_scope_access ON public.memories
+CREATE POLICY mcp_runtime_scope_access ON mcp_private.memories
   FOR ALL TO mcp_runtime
   USING (
     status = 'active'
@@ -88,19 +88,19 @@ CREATE POLICY mcp_runtime_scope_access ON public.memories
   );
 
 CREATE INDEX IF NOT EXISTS memories_active_owner_scope_created_idx
-  ON public.memories (owner_id, scope_id, created_at DESC)
+  ON mcp_private.memories (owner_id, scope_id, created_at DESC)
   WHERE status = 'active';
 CREATE INDEX IF NOT EXISTS memories_active_owner_scope_category_idx
-  ON public.memories (owner_id, scope_id, category, created_at DESC)
+  ON mcp_private.memories (owner_id, scope_id, category, created_at DESC)
   WHERE status = 'active';
 CREATE INDEX IF NOT EXISTS memories_active_embedding_hnsw_idx
-  ON public.memories USING hnsw (embedding vector_cosine_ops)
+  ON mcp_private.memories USING hnsw (embedding extensions.vector_cosine_ops)
   WHERE status = 'active';
 
-CREATE OR REPLACE FUNCTION public.search_memories(
+CREATE OR REPLACE FUNCTION mcp_private.search_memories(
   p_owner_id text,
   p_scope_id text,
-  p_query_embedding vector(1536),
+  p_query_embedding extensions.vector(1536),
   p_category text,
   p_threshold double precision,
   p_limit integer
@@ -119,12 +119,12 @@ RETURNS TABLE (
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = pg_catalog, public, extensions
+SET search_path = pg_catalog, mcp_private, extensions
 AS $function$
   SELECT m.id, m.scope_id, m.content, m.category, m.metadata, m.source_ref,
          m.created_at, m.updated_at,
          (1 - (m.embedding <=> p_query_embedding))::double precision AS similarity
-  FROM public.memories AS m
+  FROM mcp_private.memories AS m
   WHERE p_owner_id = nullif(current_setting('app.owner_id', true), '')
     AND p_scope_id = nullif(current_setting('app.scope_id', true), '')
     AND m.owner_id = p_owner_id
@@ -137,18 +137,16 @@ AS $function$
   LIMIT greatest(1, least(coalesce(p_limit, 10), 50));
 $function$;
 
-REVOKE ALL ON FUNCTION public.search_memories(text, text, vector, text, double precision, integer)
-  FROM PUBLIC;
-REVOKE ALL ON TABLE public.memories FROM PUBLIC;
-REVOKE ALL ON TABLE public.memories FROM anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.search_memories(text, text, vector, text, double precision, integer)
-  FROM anon, authenticated, service_role;
+REVOKE ALL ON SCHEMA mcp_private FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON TABLE mcp_private.memories FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION mcp_private.search_memories(text, text, extensions.vector, text, double precision, integer)
+  FROM PUBLIC, anon, authenticated, service_role;
 
-GRANT USAGE ON SCHEMA public, extensions TO mcp_runtime;
+GRANT USAGE ON SCHEMA mcp_private, extensions TO mcp_runtime;
 GRANT SELECT (id, owner_id, scope_id, content, category, metadata, source_ref, status, created_at, updated_at)
-  ON public.memories TO mcp_runtime;
+  ON mcp_private.memories TO mcp_runtime;
 GRANT INSERT (owner_id, scope_id, content, embedding, category, metadata, source_ref, status)
-  ON public.memories TO mcp_runtime;
-GRANT DELETE ON public.memories TO mcp_runtime;
-GRANT EXECUTE ON FUNCTION public.search_memories(text, text, vector, text, double precision, integer)
+  ON mcp_private.memories TO mcp_runtime;
+GRANT DELETE ON mcp_private.memories TO mcp_runtime;
+GRANT EXECUTE ON FUNCTION mcp_private.search_memories(text, text, extensions.vector, text, double precision, integer)
   TO mcp_runtime;

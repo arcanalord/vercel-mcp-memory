@@ -8,6 +8,7 @@ import {
 } from '@/lib/db';
 import { resolveMemoryAccess, verifyMcpToken } from '@/lib/auth';
 import { logger } from '@/lib/logger';
+import { formatMemoryCollection, MemoryCollectionOutputSchema } from '@/lib/memory-output';
 import {
   AddMemorySchema,
   DeleteMemorySchema,
@@ -58,18 +59,19 @@ const handler = createMcpHandler((server) => {
     'search_memory',
     {
       title: 'Search memories',
-      description: 'Search only within the explicitly selected scope.',
+      description: 'Search one explicitly selected scope. Results include IDs, source references and timestamps in bounded structured output.',
       inputSchema: SearchMemorySchema,
+      outputSchema: MemoryCollectionOutputSchema,
     },
     async (args, context) => {
       try {
         const access = resolveMemoryAccess(context.http?.authInfo, args.scope, 'read');
         const results = await searchMemories(access, args.query, args);
-        if (results.length === 0) return { content: [{ type: 'text', text: 'No memories found.' }] };
-        const text = results
-          .map((item, index) => `${index + 1}. [${(item.similarity * 100).toFixed(1)}%] ${item.content}\nCategory: ${item.category ?? 'none'} · ${item.createdAt.toISOString()}`)
-          .join('\n\n');
-        return { content: [{ type: 'text', text }] };
+        const output = formatMemoryCollection(results, { kind: 'search' });
+        return {
+          content: [{ type: 'text', text: output.text }],
+          structuredContent: output.structuredContent,
+        };
       } catch (error) {
         return safeFailure('search_memory', error);
       }
@@ -80,19 +82,18 @@ const handler = createMcpHandler((server) => {
     'list_memories',
     {
       title: 'List memories',
-      description: 'List memories from one explicitly selected scope.',
+      description: 'List memories from one explicitly selected scope. Results include IDs, source references and timestamps in bounded structured output.',
       inputSchema: ListMemoriesSchema,
+      outputSchema: MemoryCollectionOutputSchema,
     },
     async (args, context) => {
       try {
         const access = resolveMemoryAccess(context.http?.authInfo, args.scope, 'read');
         const results = await listMemories(access, args);
-        if (results.length === 0) return { content: [{ type: 'text', text: 'No memories found.' }] };
+        const output = formatMemoryCollection(results, { kind: 'list', offset: args.offset });
         return {
-          content: [{
-            type: 'text',
-            text: results.map((item, index) => `${index + 1}. ${item.content}\nCategory: ${item.category ?? 'none'} · ${item.createdAt.toISOString()}`).join('\n\n'),
-          }],
+          content: [{ type: 'text', text: output.text }],
+          structuredContent: output.structuredContent,
         };
       } catch (error) {
         return safeFailure('list_memories', error);
