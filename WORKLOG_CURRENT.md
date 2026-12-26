@@ -41,3 +41,12 @@
 - Не создавал Supabase project, не устанавливал CLI, не открывал значения env/секретов и не менял Vercel deployments/config. Миграция и pgTAP в данном событии NOT_RUN.
 - План на Google Drive подтверждён readback; единственный WORKLOG в source-owner GitHub получил E04 START и E05 PAUSE.
 - NEXT: владелец подключает штатный Supabase plugin через предложенную кнопку; затем только read-only list projects/region/tier для выбора disposable target. Если коннектор не подходит, требуется доступный Supabase CLI/runtime или подключённый Chatreey. Миграция — после подтверждения target ID и наличия backup.
+
+
+## 2026-12-26 UTC+4 | VMM-SUPA-20261226 | E06 | CHECKPOINT / P0.1
+
+- Supabase plugin подключён. Read-only inventory показывает одну организацию и один проект: `fpv-club-staging` (`fxraktuwzdihdxavkbpu`), регион `eu-central-1`, статус `INACTIVE`. Назначение проекта для MCP Memory не подтверждено.
+- `get_project` подтверждает метаданные. `list_tables` и `list_migrations` завершились `INVALID_ARGUMENT`; состав схемы и историю миграций подтвердить не удалось. Повторных запросов не делал.
+- План v4 сохранён и прочитан обратно из Google Drive. В него добавлены фактический статус проекта, блокировка миграции до выбора изолированной цели и перенос vector-search `SECURITY DEFINER` из exposed `public` в закрытую схему. В текущей миграции уже есть явные REVOKE для API-ролей и GRANT для `mcp_runtime`; подтверждённой эксплуатации нет.
+- В этом checkpoint базу, настройки проекта, Vercel env и секреты не менял. Миграцию, pgTAP и новые тесты не запускал.
+- NEXT: владелец выбирает одно: явно разрешить проверить/восстановить `fpv-club-staging` как disposable target или создать отдельный Free test project в доступной организации (перед созданием проверить, что расчёт стоимости равен $0). После выбора — снова read-only проверка схемы и миграций; до этого SQL не применять.
