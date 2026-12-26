@@ -62,3 +62,14 @@
 - План редакции 6 обновлён в Google Drive: https://drive.google.com/file/d/1BWiq77sAPnFEBPGmAGu-X5V5KkR7tdRX/view и сохранён в Library (тот же Library ID, version 6).
 - Vercel env/секреты не читались и не менялись; production/preview deployments не менялись; реальный MCP client/embedding smoke не запускался.
 - NEXT: завершить P0.1 через поддерживаемый pgTAP runner, затем выполнить P0.2 response contract и P0.3 security/cost checks; только после них настраивать protected Preview. Публичные Payload таблицы оставить до отдельного решения владельца и policy review.
+
+
+## 2026-12-26 UTC+4 | VMM-SUPA-20261226 | E08 | CHECKPOINT / P0.2
+
+- P0.2: search_memory/list_memories retain tool names and add MCP structured output (SDK 2.6.0 outputSchema/structuredContent) with id, scopeId, content, category, sourceRef, createdAt, updatedAt and search similarity. Raw metadata/owner/token/vector are not exposed. Human-readable content shows ID/source/timestamps too.
+- Response bound: 160 KiB across structured and readable text output; the first whole records are included, IDs are never cut. If list output hits the byte cap, structured result says truncated and provides nextOffset; search tells the client to narrow the query/reduce limit.
+- Added lib/memory-output.ts and tests/memory-output.test.ts; synced route, formatter, tests, db queries and RLS SQL to GitHub branch codex/supabase-secure-memory in one commit b1b5c5dea92e04b012c358f4f94b072cc5f87d2a. Replaced the earlier public-based migration file in the working branch with supabase/migrations/20261226183244_secure_memory_private_schema.sql matching the already applied Supabase migration; did not change Production.
+- Local checks on Node 24.24.0: npm test PASS 13/13; npm run typecheck PASS; npm run lint PASS (Next 15 deprecation notice only); npm run build PASS. package target remains Node 26.x; these are not Node 26 local checks and do not replace real MCP client tests.
+- Git integration created protected Preview deployment dpl_5SizvhWpkhPVujfRBTpLKLG26pmo for commit b1b5c5dea92e04b012c358f4f94b072cc5f87d2a. Vercel readback state BUILDING, target=null. No bypass or env values inspected; no Vercel environment/Production changes; no real MCP smoke.
+- Plan revision 7 saved/read back from Drive and Library v7.
+- NEXT: check this exact Preview's build result. If READY, test only unauthenticated denial/health without bypass first, then continue P0.3; do not set secrets until security, cost and client requirements are ready. Remote pgTAP still requires a supported runner; 19 existing Payload tables remain untouched pending website policies.
