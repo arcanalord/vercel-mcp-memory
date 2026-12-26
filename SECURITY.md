@@ -1,65 +1,26 @@
-# Security Policy
+# Security policy
 
-## Supported Versions
+## Supported version
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 1.x.x   | :white_check_mark: |
+The `codex/supabase-secure-memory` implementation line is the current planned version. No Production rollout has been performed from this branch.
 
-## Reporting a Vulnerability
+## Reporting a vulnerability
 
-If you discover a security vulnerability, please email <security@example.com> or create a private security advisory on GitHub.
+Use a private GitHub Security Advisory for this repository. Do not include bearer tokens, connection strings, memory text, or embedding data in a public issue.
 
-**Do not** open public issues for security vulnerabilities.
+## Runtime protections
 
-## Security Best Practices
+- MCP GET and POST requests require a bearer token. An absent, malformed, or unrecognized token registry fails closed.
+- Token records store SHA-256 digests and grant an owner, exact scope allowlist, and separate read/write rights.
+- Every memory operation requires a scope. The database query and forced RLS policy both check owner and scope.
+- The application role is a dedicated `NOBYPASSRLS` login. Its column grants do not permit direct vector reads.
+- Legacy rows without known owner and scope are quarantined by migration. Do not assign them to a user or project without reviewing provenance.
+- Public health output contains only a liveness status. Application logs exclude memory/query text, bearer values, and raw provider or database errors.
 
-### Environment Variables
+## Secret handling
 
-Never commit `.env.local`, `.env.production`, or any file containing:
+Keep `SUPABASE_DB_URL`, `OPENAI_API_KEY`, and plaintext MCP client tokens in an encrypted secret store or an ignored local env file. Never use a Supabase `service_role` key in this application. Rotate a token by adding a new digest, updating the client, verifying it, and then removing the old digest.
 
-- API keys
-- Database credentials
-- JWT tokens
-- OAuth secrets
+## Known operational boundary
 
-### API Authentication
-
-All API endpoints require authentication via `X-API-Key` header:
-
-```bash
-curl -H "X-API-Key: your-secret-key" https://your-app.vercel.app/api/mcp/sse
-```
-
-Generate secure API keys:
-
-```bash
-openssl rand -base64 32
-```
-
-### Rate Limiting
-
-Configure rate limiting in Vercel Dashboard or via middleware to prevent:
-
-- DoS attacks
-- API quota exhaustion
-- Database overload
-
-### OpenAI API Key Rotation
-
-Rotate your OpenAI API key regularly:
-
-1. Create new key at <https://platform.openai.com/api-keys>
-2. Update `OPENAI_API_KEY` in Vercel environment variables
-3. Revoke old key
-
-### Database Security
-
-- Use SSL connections (enabled by default)
-- Rotate database passwords quarterly
-- Monitor connection logs for suspicious activity
-- Use connection pooling to prevent exhaustion
-
-## Known Issues
-
-See [GitHub Issues](https://github.com/evgenygurin/vercel-mcp-memory/issues) for known security issues.
+Rate limiting and anomaly alerts are not implemented in the application. Configure limits at the hosting edge before exposing the endpoint broadly. The database migration and its pgTAP isolation checks must be applied and run against the intended Supabase project before enabling a Vercel Preview.

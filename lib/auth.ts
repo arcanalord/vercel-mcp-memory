@@ -1,88 +1,102 @@
-import { NextRequest } from 'next/server';
+import { createHash, timingSafeEqual } from 'node:crypto';
+import type { AuthInfo } from '@modelcontextprotocol/server';
+import { z } from 'zod';
+import type { MemoryAccess } from './types';
 
-/**
- * Authentication middleware for MCP API endpoints
- */
+const TokenRecordSchema = z
+  .object({
+    id: z.string().min(1).max(100),
+    tokenHash: z.string().regex(/^[a-f0-9]{64}$/i),
+    ownerId: z.string().min(1).max(128),
+    allowedScopes: z.array(z.string().min(1).max(128)).min(1).max(100),
+    read: z.boolean(),
+    write: z.boolean(),
+  })
+  .strict();
 
-/**
- * Get valid API keys from environment
- * Format: comma-separated list in MCP_API_KEYS env variable
- */
-function getValidApiKeys(): string[] {
-  const keys = process.env.MCP_API_KEYS;
-  if (!keys) {
-    return [];
-  }
-  return keys.split(',').map((k) => k.trim()).filter(Boolean);
+type TokenRecord = z.infer<typeof TokenRecordSchema>;
+export type MemoryPermission = 'read' | 'write';
+
+export function tokenDigest(token: string): string {
+  return createHash('sha256').update(token, 'utf8').digest('hex');
 }
 
-/**
- * Verify API key from request headers
- */
-export function verifyApiKey(request: NextRequest): {
-  valid: boolean;
-  error?: string;
-} {
-  // Check if authentication is enabled
-  const validKeys = getValidApiKeys();
+function parseRegistry(raw: string | undefined): TokenRecord[] | undefined {
+  if (!raw || raw.length > 65536) return undefined;
 
-  // If no keys configured, allow all requests (development mode)
-  if (validKeys.length === 0) {
-    return { valid: true };
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length === 0 || parsed.length > 100) return undefined;
+    const records: TokenRecord[] = [];
+    const ids = new Set<string>();
+    for (const candidate of parsed) {
+      const result = TokenRecordSchema.safeParse(candidate);
+      if (!result.success || ids.has(result.data.id)) return undefined;
+      ids.add(result.data.id);
+      records.push(result.data);
+    }
+    return records;
+  } catch {
+    return undefined;
   }
-
-  // Extract API key from headers
-  const apiKey =
-    request.headers.get('x-api-key') ||
-    request.headers.get('authorization')?.replace('Bearer ', '');
-
-  if (!apiKey) {
-    return {
-      valid: false,
-      error: 'Missing API key. Provide X-API-Key header or Authorization Bearer token',
-    };
-  }
-
-  // Verify API key
-  if (!validKeys.includes(apiKey)) {
-    return {
-      valid: false,
-      error: 'Invalid API key',
-    };
-  }
-
-  return { valid: true };
 }
 
-/**
- * Create authentication error response
- */
-export function createAuthErrorResponse(error: string, id?: string | null) {
-  return Response.json(
-    {
-      jsonrpc: '2.0',
-      error: {
-        code: -32001,
-        message: error,
+function matchesDigest(token: string, expectedHex: string): boolean {
+  const actual = Buffer.from(tokenDigest(token), 'hex');
+  const expected = Buffer.from(expectedHex, 'hex');
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+
+export function createTokenVerifier(raw = process.env.MCP_API_TOKENS_JSON) {
+  const records = parseRegistry(raw);
+
+  return async (_request: Request, bearerToken?: string): Promise<AuthInfo | undefined> => {
+    if (!records || !bearerToken || bearerToken.length < 32 || bearerToken.length > 512) return undefined;
+    const record = records.find((item) => matchesDigest(bearerToken, item.tokenHash));
+    if (!record) return undefined;
+
+    const scopes = [
+      ...(record.read ? ['memory:read'] : []),
+      ...(record.write ? ['memory:write'] : []),
+    ];
+
+    return {
+      token: bearerToken,
+      clientId: record.id,
+      scopes,
+      extra: {
+        tokenId: record.id,
+        ownerId: record.ownerId,
+        allowedScopes: record.allowedScopes,
+        read: record.read,
+        write: record.write,
       },
-      id: id || null,
-    },
-    { status: 401 }
-  );
+    };
+  };
 }
 
-/**
- * Generate secure API key
- * Use this to create new API keys:
- * - Node.js: node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
- * - CLI: openssl rand -base64 32
- */
-export function generateApiKey(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-    // Use Web Crypto API (available in Edge Runtime)
-    const array = new Uint8Array(32);
-    crypto.getRandomValues(array);
-    return Buffer.from(array).toString('base64');
+export function resolveMemoryAccess(
+  authInfo: AuthInfo | undefined,
+  scopeId: string,
+  permission: MemoryPermission,
+): MemoryAccess {
+  const extra = authInfo?.extra;
+  const ownerId = extra?.ownerId;
+  const allowedScopes = extra?.allowedScopes;
+  const hasPermission = extra?.[permission] === true;
+
+  if (
+    typeof ownerId !== 'string' ||
+    !Array.isArray(allowedScopes) ||
+    !allowedScopes.every((scope) => typeof scope === 'string') ||
+    !allowedScopes.includes(scopeId) ||
+    !hasPermission
+  ) {
+    throw new Error('Access denied');
   }
-  throw new Error('Crypto API not available');
+
+  return { ownerId, scopeId };
 }
+
+export const verifyMcpToken = createTokenVerifier();
+

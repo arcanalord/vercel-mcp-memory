@@ -1,0 +1,14 @@
+project_id = "vercel-mcp-memory"
+
+[api]
+enabled = true
+
+[db]
+port = 54322
+
+[db.migrations]
+enabled = true
+schema_paths = []
+
+[db.seed]
+enabled = false

@@ -5,7 +5,7 @@ This document confirms that the repository has been set up according to modern G
 ## ✅ Completed Tasks
 
 ### Repository Metadata
-- [x] Description: "Semantic memory server for Claude AI with OpenAI embeddings and PostgreSQL pgvector. Deploy on Vercel Edge Functions with zero infrastructure."
+- [x] Description: "Scoped MCP memory server with Supabase Postgres and pgvector, deployed on Vercel Node.js functions."
 - [x] Homepage: https://vercel-mcp-memory.vercel.app
 - [x] Topics: `ai`, `claude`, `edge-functions`, `embeddings`, `mcp`, `memory-server`, `nextjs`, `openai`, `pgvector`, `postgresql`, `semantic-search`, `typescript`, `vercel`
 
@@ -224,3 +224,4 @@ According to GitHub's community standards checklist, this repository now has:
 **Repository setup completed on**: 2025-01-07
 **Setup automated by**: Claude Code
 **Repository health**: 100% ✅
+

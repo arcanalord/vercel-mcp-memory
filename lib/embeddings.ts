@@ -1,116 +1,86 @@
 import { logger } from './logger';
 
-/**
- * Generate a single embedding vector for text using OpenAI API
- * Uses OpenAI's text-embedding-3-small model (1536 dimensions)
- */
-export async function generateEmbedding(text: string): Promise<number[]> {
+export const EMBEDDING_MODEL = 'text-embedding-3-small';
+export const EMBEDDING_DIMENSIONS = 1536;
+
+type Fetcher = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+
+function normalizeText(text: string): string {
+  return text.trim().replace(/\s+/g, ' ');
+}
+
+function parseEmbedding(payload: unknown): number[] | undefined {
+  if (!payload || typeof payload !== 'object' || !('data' in payload)) return undefined;
+  const data = (payload as { data?: unknown }).data;
+  if (!Array.isArray(data) || !data[0] || typeof data[0] !== 'object' || !('embedding' in data[0])) {
+    return undefined;
+  }
+
+  const embedding = (data[0] as { embedding?: unknown }).embedding;
+  if (
+    !Array.isArray(embedding) ||
+    embedding.length !== EMBEDDING_DIMENSIONS ||
+    !embedding.every((value) => typeof value === 'number' && Number.isFinite(value))
+  ) {
+    return undefined;
+  }
+
+  return embedding;
+}
+
+export async function generateEmbedding(
+  text: string,
+  fetcher: Fetcher = fetch,
+  apiKey: string | undefined = process.env.OPENAI_API_KEY,
+): Promise<number[]> {
+  if (!apiKey) {
+    logger.error('embedding_key_missing');
+    throw new Error('Embedding service unavailable');
+  }
+
   try {
-    const apiKey = process.env.OPENAI_API_KEY;
-    if (!apiKey) {
-      throw new Error('OPENAI_API_KEY environment variable is not set');
-    }
-
-    const normalized = normalizeText(text);
-
-    const response = await fetch('https://api.openai.com/v1/embeddings', {
+    const response = await fetcher('https://api.openai.com/v1/embeddings', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
       },
-      body: JSON.stringify({
-        model: 'text-embedding-3-small',
-        input: normalized,
-      }),
+      body: JSON.stringify({ model: EMBEDDING_MODEL, input: normalizeText(text) }),
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`OpenAI API error (${response.status}): ${errorText}`);
+      logger.error('embedding_provider_rejected', undefined, {
+        providerStatus: response.status,
+        textLength: text.length,
+      });
+      throw new Error('Embedding provider rejected the request');
     }
 
-    const data = await response.json();
-    return data.data[0].embedding;
+    const embedding = parseEmbedding(await response.json());
+    if (!embedding) {
+      logger.error('embedding_response_invalid', undefined, { textLength: text.length });
+      throw new Error('Embedding response is invalid');
+    }
+
+    return embedding;
   } catch (error) {
-    logger.error('Failed to generate embedding', error as Error, {
-      textLength: text.length,
-    });
-    throw new Error(`Failed to generate embedding: ${(error as Error).message}`);
+    if (error instanceof Error && error.message === 'Embedding provider rejected the request') throw error;
+    if (error instanceof Error && error.message === 'Embedding response is invalid') throw error;
+    logger.error('embedding_provider_failed', error, { textLength: text.length });
+    throw new Error('Embedding service unavailable');
   }
 }
 
-/**
- * Generate multiple embeddings in a single batch call
- * More efficient than multiple individual calls
- */
-export async function generateEmbeddings(texts: string[]): Promise<number[][]> {
-  try {
-    const apiKey = process.env.OPENAI_API_KEY;
-    if (!apiKey) {
-      throw new Error('OPENAI_API_KEY environment variable is not set');
-    }
-
-    const normalized = texts.map(normalizeText);
-
-    const response = await fetch('https://api.openai.com/v1/embeddings', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model: 'text-embedding-3-small',
-        input: normalized,
-      }),
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`OpenAI API error (${response.status}): ${errorText}`);
-    }
-
-    const data = await response.json();
-    return data.data.map((item: any) => item.embedding);
-  } catch (error) {
-    logger.error('Failed to generate embeddings', error as Error, {
-      batchSize: texts.length,
-    });
-    throw new Error(`Failed to generate embeddings: ${(error as Error).message}`);
-  }
-}
-
-/**
- * Normalize text before embedding generation
- * - Trims whitespace
- * - Converts multiple spaces to single space
- * - Lowercase for consistency
- */
-export function normalizeText(text: string): string {
-  return text
-    .trim()
-    .replace(/\s+/g, ' ')
-    .toLowerCase();
-}
-
-/**
- * Calculate cosine similarity between two vectors
- * Returns a value between -1 and 1, where 1 means identical
- */
 export function cosineSimilarity(a: number[], b: number[]): number {
-  if (a.length !== b.length) {
-    throw new Error('Vectors must have the same length');
-  }
-
+  if (a.length !== b.length) throw new Error('Vectors must have the same length');
   let dotProduct = 0;
   let normA = 0;
   let normB = 0;
-
   for (let i = 0; i < a.length; i++) {
     dotProduct += a[i] * b[i];
     normA += a[i] * a[i];
     normB += b[i] * b[i];
   }
-
   return dotProduct / (Math.sqrt(normA) * Math.sqrt(normB));
 }
+

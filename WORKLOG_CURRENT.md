@@ -1,0 +1,27 @@
+# Vercel MCP Memory — WORKLOG_CURRENT
+
+## 2026-12-26 UTC+4 | VMM-SUPA-20261226 | E01 | START
+
+- Source owner: `arcanalord/vercel-mcp-memory`, baseline branch `codex/node26-preview`, commit `8ab448cd30a83d9ef69e00b764098cc04957264a`.
+- Scope: implement the approved Supabase sidecar design in an isolated source branch; preserve existing local knowledge-base data and user data.
+- Google Drive: searched for a project-specific CURRENT/WORKLOG; none found. This is the first worklog in the repository source tree, not an update to another project's separate WORKLOG.
+- Current state: source copied read-only for local work; no Vercel, Supabase, GitHub Actions, production or credential changes.
+- NEXT: write bounded failing tests for auth, validation and scoped repository calls, then implement the matching code and run local checks.
+
+## 2026-12-26 UTC+4 | VMM-SUPA-20261226 | E02 | CHECKPOINT
+
+- Confirmed current Vercel project `vercel-mcp-memory`: latest deployment is protected Preview READY at the audited source SHA; project runtime remains Node 20.x and no Production deployment is live. No settings were changed.
+- Added local auth and validation contract tests. Baseline is intentionally red: 5 FAIL / 1 PASS, exposing fail-open/missing-scope behavior. `tsx --test` CLI cannot open its IPC pipe in this workspace; `node --import tsx --test` runs the cases and is the test command going forward.
+- Local environment has Node 24, no Docker, Supabase CLI or psql. Exact Node 26 and Supabase DB tests remain BLOCKED until an available runtime/database is confirmed.
+- NEXT: implement fail-closed token verification, scope schemas and repository injection; then rerun the same tests.
+
+## 2026-12-26 UTC+4 | VMM-SUPA-20261226 | E03 | CHECKPOINT
+
+- Implemented local Node source changes: required bearer auth with SHA-256 token digests; independent read/write flags; explicit scope in all five MCP tools; owner/scope transaction GUC plus explicit SQL predicates; scoped statistics; vector search through a definer function that returns no vector; forced RLS and a `NOBYPASSRLS` runtime role; safe public liveness; bounded fields; sanitized errors/logs.
+- Legacy rows without verified owner and scope are marked `quarantined`; no importer or sample seeding remains. No external knowledge-base data or SQLite was read or copied.
+- Added Supabase config/migration and pgTAP source tests. Database migration/pgTAP are NOT_RUN: this environment has no Docker, Supabase CLI, psql, or target project credentials. No Supabase project, Vercel setting, secret, Production deployment, or GitHub Actions run was changed.
+- Updated dependency lock and fixes: `npm audit --audit-level=moderate` reports 0 vulnerabilities; Next remains 15.5.31, with PostCSS pinned to 8.5.35 and ESLint plugins updated. Official Next.js December 2026 security release lists 15.5.31 as the maintenance patch.
+- Local checks on Node 24.24.0: `npm test` PASS 10/10; `npm run lint` PASS (Next 15 deprecation notice only); `npm run build` PASS; `npm run typecheck` PASS after build; `npm audit` PASS. Target Node 26 and Vercel runtime are not verified; Vercel project remains configured for Node 20.x.
+- HTTP smoke-test attempt was BLOCKED by workspace network isolation (`ECONNREFUSED` across command sessions); direct route test confirms unauthenticated MCP GET returns 401 and health returns only `{status:"ok"}`.
+- NEXT: commit the reviewed source as a new feature branch from `8ab448cd30a83d9ef69e00b764098cc04957264a`; then run migration/pgTAP and real OpenCode/Codex acceptance only after a disposable Supabase target and credentials are available. Production promotion stays separate.
+
