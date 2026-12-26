@@ -12,7 +12,8 @@ const TokenRecordSchema = z
     read: z.boolean(),
     write: z.boolean(),
   })
-  .strict();
+  .strict()
+  .refine((record) => record.read || record.write, 'token must allow at least one operation');
 
 type TokenRecord = z.infer<typeof TokenRecordSchema>;
 export type MemoryPermission = 'read' | 'write';
@@ -29,10 +30,14 @@ function parseRegistry(raw: string | undefined): TokenRecord[] | undefined {
     if (!Array.isArray(parsed) || parsed.length === 0 || parsed.length > 100) return undefined;
     const records: TokenRecord[] = [];
     const ids = new Set<string>();
+    const digests = new Set<string>();
     for (const candidate of parsed) {
       const result = TokenRecordSchema.safeParse(candidate);
-      if (!result.success || ids.has(result.data.id)) return undefined;
+      if (!result.success) return undefined;
+      const digest = result.data.tokenHash.toLowerCase();
+      if (ids.has(result.data.id) || digests.has(digest)) return undefined;
       ids.add(result.data.id);
+      digests.add(digest);
       records.push(result.data);
     }
     return records;

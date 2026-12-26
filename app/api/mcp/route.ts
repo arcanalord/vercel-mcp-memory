@@ -9,6 +9,7 @@ import {
 import { resolveMemoryAccess, verifyMcpToken } from '@/lib/auth';
 import { logger } from '@/lib/logger';
 import { formatMemoryCollection, MemoryCollectionOutputSchema } from '@/lib/memory-output';
+import { enforceRequestBodyLimit } from '@/lib/request-body';
 import {
   AddMemorySchema,
   DeleteMemorySchema,
@@ -153,5 +154,7 @@ export async function GET(request: Request): Promise<Response> {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  return authenticatedHandler(request);
+  const bounded = await enforceRequestBodyLimit(request);
+  if (bounded.response) return bounded.response;
+  return authenticatedHandler(bounded.request);
 }

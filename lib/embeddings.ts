@@ -2,6 +2,7 @@ import { logger } from './logger';
 
 export const EMBEDDING_MODEL = 'text-embedding-3-small';
 export const EMBEDDING_DIMENSIONS = 1536;
+export const EMBEDDING_TIMEOUT_MS = 15000;
 
 type Fetcher = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
@@ -25,6 +26,9 @@ function parseEmbedding(payload: unknown): number[] | undefined {
     return undefined;
   }
 
+  const normSquared = embedding.reduce((sum, value) => sum + value * value, 0);
+  if (!Number.isFinite(normSquared) || normSquared <= 0) return undefined;
+
   return embedding;
 }
 
@@ -46,6 +50,7 @@ export async function generateEmbedding(
         Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({ model: EMBEDDING_MODEL, input: normalizeText(text) }),
+      signal: AbortSignal.timeout(EMBEDDING_TIMEOUT_MS),
     });
 
     if (!response.ok) {
@@ -80,6 +85,9 @@ export function cosineSimilarity(a: number[], b: number[]): number {
     dotProduct += a[i] * b[i];
     normA += a[i] * a[i];
     normB += b[i] * b[i];
+  }
+  if (!Number.isFinite(normA) || !Number.isFinite(normB) || normA <= 0 || normB <= 0) {
+    throw new Error('Vectors must have a finite non-zero norm');
   }
   return dotProduct / (Math.sqrt(normA) * Math.sqrt(normB));
 }

@@ -42,10 +42,40 @@ test('wrong token and malformed token records are rejected', async () => {
   assert.equal(await createTokenVerifier(registry({ tokenHash: 'nope' }))(new Request('https://test/mcp'), token), undefined);
 });
 
+test('duplicate token digests and tokens with no permissions fail closed', async () => {
+  const first = JSON.parse(registry())[0] as Record<string, unknown>;
+  const duplicateDigest = { ...first, id: 'codex' };
+  assert.equal(
+    await createTokenVerifier(JSON.stringify([first, duplicateDigest]))(new Request('https://test/mcp'), token),
+    undefined,
+  );
+  assert.equal(
+    await createTokenVerifier(registry({ read: false, write: false }))(new Request('https://test/mcp'), token),
+    undefined,
+  );
+});
+
 test('scope is exact and permissions are enforced independently', async () => {
   const readOnly = await createTokenVerifier(registry())(new Request('https://test/mcp'), token);
   assert.throws(() => resolveMemoryAccess(readOnly, 'project-b', 'read'));
   assert.throws(() => resolveMemoryAccess(readOnly, 'project-a', 'write'));
   assert.equal(resolveMemoryAccess(readOnly, 'global', 'read').scopeId, 'global');
+});
+
+test('write-only token cannot read but can write in an allow-listed scope', async () => {
+  const writeToken = 'b'.repeat(48);
+  const info = await createTokenVerifier(JSON.stringify([{
+    id: 'codex-writer',
+    tokenHash: tokenDigest(writeToken),
+    ownerId: 'owner-1',
+    allowedScopes: ['project-a'],
+    read: false,
+    write: true,
+  }]))(new Request('https://test/mcp'), writeToken);
+
+  assert.ok(info);
+  assert.deepEqual(info.scopes, ['memory:write']);
+  assert.throws(() => resolveMemoryAccess(info, 'project-a', 'read'));
+  assert.equal(resolveMemoryAccess(info, 'project-a', 'write').scopeId, 'project-a');
 });
 

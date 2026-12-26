@@ -76,3 +76,18 @@ test('queries carry both owner and scope, and do not return embedding vectors', 
   assert.match(operationQueries[3].text, /owner_id =\s+\?/);
   assert.match(operationQueries[3].text, /scope_id =\s+\?/);
 });
+
+test('list, delete and stats do not call the embedding provider', async () => {
+  const { database } = makeDatabase();
+  let embeddingCalls = 0;
+  const repository = createMemoryRepository(database, async () => {
+    embeddingCalls += 1;
+    throw new Error('read path must not embed');
+  });
+
+  await repository.listMemories(access);
+  await repository.deleteMemory(access, '00000000-0000-4000-8000-000000000001');
+  await repository.getMemoryStats(access);
+
+  assert.equal(embeddingCalls, 0);
+});

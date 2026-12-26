@@ -16,6 +16,8 @@ Use a private GitHub Security Advisory for this repository. Do not include beare
 - The application role is a dedicated `NOBYPASSRLS` login. Its column grants do not permit direct vector reads.
 - Legacy rows without known owner and scope are quarantined by migration. Do not assign them to a user or project without reviewing provenance.
 - Public health output contains only a liveness status. Application logs exclude memory/query text, bearer values, and raw provider or database errors.
+- MCP POST bodies are capped at 64 KiB, including streamed bodies without a usable `Content-Length`. Embedding calls have a 15-second abort timeout and reject wrong-sized, non-finite, or zero-norm vectors.
+- Token registry digests must be unique; a token with no read or write permission is rejected. Read and write permissions are checked independently for every tool call.
 
 ## Secret handling
 
@@ -23,4 +25,4 @@ Keep `SUPABASE_DB_URL`, `OPENAI_API_KEY`, and plaintext MCP client tokens in an 
 
 ## Known operational boundary
 
-Rate limiting and anomaly alerts are not implemented in the application. Configure limits at the hosting edge before exposing the endpoint broadly. The database migration and its pgTAP isolation checks must be applied and run against the intended Supabase project before enabling a Vercel Preview.
+Per-token/owner rate quotas, anomaly alerts, idempotent writes, and a shared revocation registry are not implemented. The current token registry is part of an immutable deployment's environment; removing a digest from a newer deployment does not prove immediate revocation from an older Preview. Keep the endpoint restricted until an explicit quota policy, revocation procedure, and client acceptance are verified. The database migration is applied to the selected Supabase project; pgTAP isolation tests remain NOT_RUN and require a supported runner before the integration gate is closed.
