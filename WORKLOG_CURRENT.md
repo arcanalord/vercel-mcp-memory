@@ -26,3 +26,11 @@
 - HTTP smoke-test attempt was BLOCKED by workspace network isolation (`ECONNREFUSED` across command sessions); direct route test confirms unauthenticated MCP GET returns 401 and health returns only `{status:"ok"}`.
 - NEXT: run migration/pgTAP on a disposable Supabase project and configure only protected Preview secrets after the project owner selects that target; then run real OpenCode/Codex acceptance. Production promotion stays separate.
 
+
+## 2026-12-26 UTC+4 | VMM-SUPA-20261226 | E04 | START / P0.1
+
+- Владелец разрешил продолжать утверждённый план и сохранить его в Google Drive. Редакция 3 прочитана обратно: https://drive.google.com/file/d/1BWiq77sAPnFEBPGmAGu-X5V5KkR7tdRX/view; файл находится в новой папке проекта.
+- Baseline source owner: arcanalord/vercel-mcp-memory, ветка codex/supabase-secure-memory, HEAD/последний Vercel Preview commit 8de1caf25c4079e9a78e6c09cdd7c23bda77029b; Preview READY, Production не менялся.
+- Начат P0.1: read-only preflight. Доступная среда: Node 24.24.0; Docker CLI, Supabase CLI и psql отсутствуют; в среде нет имён переменных SUPABASE/POSTGRES/DATABASE_URL. Точный disposable Supabase target не выбран. Значения Vercel/Supabase секретов не читались и не менялись.
+- Переход к миграции/pgTAP остановлен до появления target и пригодного DB runtime. Никаких SQL-тестов в этом событии не запускал; прежние 10/10 — только локальные unit tests из E03.
+- NEXT: проверить наличие авторизованного Chatreey как разрешённого пути для локального Supabase runtime; если он недоступен, запросить точный disposable project и безопасный путь доступа. Не создавать новый cloud project и не менять Vercel env автоматически.
